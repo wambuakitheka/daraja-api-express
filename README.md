@@ -59,21 +59,21 @@ prompts. Press Enter to retain existing values on subsequent runs.
 Enter the assigned shortcode and public callback origin when prompted.
 
 The script verifies the OAuth credentials before saving them atomically
-to config.local.json. It does not print or save the returned access token.
+to .env. It does not print or save the returned access token.
 The passkey and shortcode are not verified by OAuth alone.
 
 The callback origin may initially be left blank.
 
-On other platforms copy config.example.json to config.local.json and
+On other platforms copy .env.example to .env and
 configure it privately. Never commit the real configuration.
 
 | Key | Description |
 | --- | --- |
-| consumer_key | Daraja sandbox application OAuth key |
-| consumer_secret | Daraja sandbox application OAuth secret |
-| shortcode | Assigned sandbox shortcode |
-| passkey | M-Pesa Express sandbox passkey |
-| callback_base | Public HTTPS origin for the callback-only listener |
+| DARAJA_CONSUMER_KEY | Daraja sandbox application OAuth key |
+| DARAJA_CONSUMER_SECRET | Daraja sandbox application OAuth secret |
+| DARAJA_SHORTCODE | Assigned sandbox shortcode |
+| DARAJA_PASSKEY | M-Pesa Express sandbox passkey |
+| DARAJA_CALLBACK_BASE_URL | Public HTTPS origin for the callback-only listener |
 
 The local configuration is plaintext. Restrict its permissions to
 your own account and keep it out of shared logs and screenshots.
@@ -94,6 +94,26 @@ Mozilla-derived certificate bundle, not an arbitrary server certificate.
 
 TLS certificate verification and hostname checking remain enabled.
 Never disable TLS verification to make Daraja requests work.
+
+## Environment file conventions
+
+The tracked .env.example contains public sandbox defaults and blank
+credential placeholders. The private .env is ignored by Git and loaded
+by the application at startup (Express) or per request (PHP).
+
+Use KEY=value entries. Values may be unquoted, single-quoted literal
+strings, or double-quoted strings with JSON escaping. Values are never
+interpolated or executed as shell commands. The private setup utility
+writes the file atomically after OAuth verification.
+
+The Daraja variable names match the WambuLabs Django integration.
+The sandbox host remains fixed: changing environment values does not
+enable production payments. The optional trusted CA certificate bundle
+config.local.ca.pem is separate from the credentials and is also ignored.
+
+For a new clone on any platform, copy .env.example to .env, then fill
+the values privately or run the Windows configuration utility. Never
+copy real credentials back into .env.example.
 
 ## Start the callback listener
 

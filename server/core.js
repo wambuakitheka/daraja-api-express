@@ -7,13 +7,42 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 export const ROOT = fileURLToPath(new URL("../", import.meta.url));
 export const SANDBOX = "https://sandbox.safaricom.co.ke";
 
+export function parseDotenv(text) {
+  const values = Object.create(null);
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match || Object.hasOwn(values, match[1])) throw new Error("Invalid .env syntax or duplicate variable.");
+    let value = match[2].trim();
+    if (value.startsWith('"')) {
+      try { value = JSON.parse(value); } catch { throw new Error("Invalid quoted .env value."); }
+      if (typeof value !== "string") throw new Error("Invalid quoted .env value.");
+    } else if (value.startsWith("'")) {
+      if (value.length < 2 || !value.endsWith("'")) throw new Error("Invalid quoted .env value.");
+      value = value.slice(1,-1);
+    } else {
+      value = value.replace(/\s+#.*$/, "").trim();
+    }
+    values[match[1]] = value;
+  }
+  return values;
+}
+
+export function configFromEnv(values) {
+  return {
+    consumer_key: values.DARAJA_CONSUMER_KEY || "",
+    consumer_secret: values.DARAJA_CONSUMER_SECRET || "",
+    shortcode: values.DARAJA_SHORTCODE || "174379",
+    passkey: values.DARAJA_PASSKEY || "",
+    callback_base: values.DARAJA_CALLBACK_BASE_URL || ""
+  };
+}
+
 export function readConfig() {
-  const local = join(ROOT, "config.local.json");
-  const value = JSON.parse(readFileSync(existsSync(local) ? local :
-    join(ROOT, "config.example.json"), "utf8"));
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("Invalid local configuration.");
-  return value;
+  const local = join(ROOT, ".env");
+  return configFromEnv(parseDotenv(readFileSync(existsSync(local) ? local :
+    join(ROOT, ".env.example"), "utf8")));
 }
 
 export function validOrigin(value) {

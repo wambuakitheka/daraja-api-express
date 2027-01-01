@@ -2,10 +2,13 @@
     $ErrorActionPreference = "Stop"
 
     $root = Split-Path -Parent $PSScriptRoot
-    $local = Join-Path $root "config.local.json"
-    $example = Join-Path $root "config.example.json"
-    $source = if (Test-Path $local) { $local } else { $example }
-    $existing = [IO.File]::ReadAllText($source) | ConvertFrom-Json
+    $local = Join-Path $root ".env"
+    $example = Join-Path $root ".env.example"
+    . (Join-Path $PSScriptRoot "env.ps1")
+
+    $source = if (Test-Path -LiteralPath $local) { $local } else { $example }
+    $values = Read-DarajaEnv $source
+    $existing = Get-DarajaConfig $values
 
     function Read-Secret {
         param([string]$Label, [string]$Existing)
@@ -27,7 +30,7 @@
         }
     }
 
-    Write-Host "WAMBULABS - EXPRESS DARAJA SANDBOX CONFIGURATION"
+    Write-Host "WAMBULABS - DARAJA SANDBOX CONFIGURATION"
     Write-Host "Use sandbox credentials only. Do not run inside a transcript."
 
     $key = Read-Secret "Consumer Key" $existing.consumer_key
@@ -38,10 +41,10 @@
         if (-not $shortcode) { $shortcode = $existing.shortcode }
     } while ($shortcode -notmatch '^[0-9]{5,7}$')
 
-    $callback = Read-Host "Express HTTPS callback origin [Enter to keep or configure later]"
+    $callback = Read-Host "HTTPS callback origin [Enter to keep or configure later]"
     if (-not $callback) { $callback = $existing.callback_base }
 
-    $values = [ordered]@{
+    $config = [ordered]@{
         consumer_key = $key
         consumer_secret = $secret
         shortcode = $shortcode
@@ -49,8 +52,7 @@
         callback_base = ([string]$callback).TrimEnd("/")
     }
 
-    $json = $values | ConvertTo-Json -Compress
-
+    $json = $config | ConvertTo-Json -Compress
     Write-Host "Verifying sandbox OAuth..."
     $previous = $ErrorActionPreference
     try {
@@ -62,22 +64,14 @@
 
     if ($code -ne 0) { throw "Configuration not saved. Existing credentials preserved." }
 
-    $temp = Join-Path $root ("config.local." + [guid]::NewGuid().ToString("N") + ".tmp")
-    try {
-        [IO.File]::WriteAllText(
-            $temp, ($values | ConvertTo-Json),
-            (New-Object System.Text.UTF8Encoding($false))
-        )
-        if (Test-Path $local) { [IO.File]::Replace($temp, $local, [NullString]::Value) }
-        else { [IO.File]::Move($temp, $local) }
-    }
-    finally { if (Test-Path $temp) { Remove-Item $temp -Force } }
+    Set-DarajaConfig $values $config
+    Write-DarajaEnv $local $values
 
-    Write-Host "Private configuration: SAVED"
+    Write-Host "Private .env configuration: SAVED"
     Write-Host "OAuth credentials: VERIFIED"
     Write-Host "Access token: NOT DISPLAYED"
     Write-Host "Shortcode and passkey: PENDING STK TEST"
-    if ($values.callback_base) { Write-Host "Callback origin: CONFIGURED" }
+    if ($config.callback_base) { Write-Host "Callback origin: CONFIGURED" }
     else { Write-Host "Callback origin: PENDING" }
     Write-Host "Environment: SANDBOX"
     Write-Host "No STK Push was initiated."

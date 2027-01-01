@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { openDatabase, normalizePhone, normalizeAmount, validOrigin, validCsrf, SANDBOX } from "../server/core.js";
+import { openDatabase, normalizePhone, normalizeAmount, validOrigin, validCsrf, SANDBOX, parseDotenv, configFromEnv } from "../server/core.js";
 import { createPayments } from "../server/payments.js";
 import { createProvider, ProviderError } from "../server/daraja.js";
 
@@ -131,4 +131,22 @@ test("Daraja OAuth, STK and query request contracts",async()=>{
   await provider.query("checkout-test");
   assert.equal(calls[3].url,SANDBOX+"/mpesa/stkpushquery/v1/query");
   assert.equal(calls[3].body.CheckoutRequestID,"checkout-test");
+});
+
+test("dotenv preserves quoted secrets, supports placeholders and rejects duplicate variables", () => {
+  const secret = 'abc#= $ " \\ value';
+  const text = [
+    "# sandbox",
+    "DARAJA_CONSUMER_KEY=test-key",
+    "DARAJA_CONSUMER_SECRET=" + JSON.stringify(secret),
+    "DARAJA_SHORTCODE=174379",
+    "DARAJA_PASSKEY='literal#key'",
+    "DARAJA_CALLBACK_BASE_URL="
+  ].join("\n");
+  const c = configFromEnv(parseDotenv(text));
+  assert.equal(c.consumer_secret, secret);
+  assert.equal(c.passkey, "literal#key");
+  assert.equal(c.callback_base, "");
+  assert.throws(() => parseDotenv("DARAJA_PASSKEY=a\nDARAJA_PASSKEY=b"));
+  assert.throws(() => parseDotenv('DARAJA_PASSKEY="unterminated'));
 });
